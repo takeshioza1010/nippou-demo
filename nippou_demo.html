@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>しゃべるだけ日報 デモ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0F1117;
+  --surface:#181C27;
+  --surface2:#1F2436;
+  --border:#2A3050;
+  --accent:#00C896;
+  --accent2:#00A87E;
+  --danger:#FF5A5A;
+  --warn:#FFB830;
+  --text:#E8EAF2;
+  --muted:#7B84A3;
+  --tag-bg:#1A2640;
+  --tag-text:#5B9BD5;
+  --radius:14px;
+  --radius-sm:8px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Noto Sans JP',sans-serif;font-size:15px;line-height:1.6;overflow-x:hidden}
+
+/* ─── HEADER ─── */
+.header{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);padding:14px 18px 12px;display:flex;align-items:center;gap:10px}
+.header-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.header-icon svg{width:18px;height:18px;fill:none;stroke:#0F1117;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.header-title{font-size:16px;font-weight:700;letter-spacing:.02em}
+.header-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.header-date{margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-align:right}
+
+/* ─── VOICE BUTTON ─── */
+.voice-section{padding:18px 16px 10px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.voice-ring{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.voice-ring::before,.voice-ring::after{content:'';position:absolute;border-radius:50%;border:1.5px solid var(--accent);opacity:0;transform:scale(1)}
+.voice-ring.recording::before{animation:ripple 1.6s ease-out infinite}
+.voice-ring.recording::after{animation:ripple 1.6s ease-out .6s infinite}
+@keyframes ripple{0%{width:100%;height:100%;top:0;left:0;opacity:.6}100%{width:170%;height:170%;top:-35%;left:-35%;opacity:0}}
+.voice-btn{width:100px;height:100px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 0 30px rgba(0,200,150,.25)}
+.voice-btn:active{transform:scale(.94)}
+.voice-btn.recording{background:linear-gradient(135deg,var(--danger),#CC3030);box-shadow:0 0 30px rgba(255,90,90,.35);animation:pulse-btn 1s ease-in-out infinite}
+@keyframes pulse-btn{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.voice-btn svg{width:28px;height:28px;fill:none;stroke:#0F1117;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.voice-btn-label{font-size:10px;font-weight:700;color:#0F1117;letter-spacing:.04em}
+.voice-status{font-size:13px;color:var(--muted);text-align:center;min-height:20px;transition:color .3s}
+.voice-status.active{color:var(--accent)}
+.voice-status.recording{color:var(--danger)}
+
+/* ─── TRANSCRIPT BOX ─── */
+.transcript-box{margin:0 16px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;min-height:52px;font-size:13px;color:var(--muted);line-height:1.7;display:none}
+.transcript-box.show{display:block}
+.transcript-box .interim{color:var(--warn);opacity:.8}
+.ai-fill-btn{display:block;margin:0 16px 14px;width:calc(100% - 32px);padding:13px;background:var(--accent);border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:700;color:#0F1117;cursor:pointer;letter-spacing:.04em;transition:opacity .15s;display:none}
+.ai-fill-btn.show{display:block}
+.ai-fill-btn:active{opacity:.85}
+
+/* ─── FORM SECTIONS ─── */
+.form-wrap{padding:0 16px 100px}
+.section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 14px;margin-bottom:12px;transition:border-color .3s}
+.section.highlighted{border-color:var(--accent)}
+.section-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.section-num{width:22px;height:22px;border-radius:6px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0F1117;flex-shrink:0}
+.section-name{font-size:13px;font-weight:700;letter-spacing:.02em}
+.badge{font-size:10px;padding:2px 7px;border-radius:4px;font-weight:700;margin-left:auto;letter-spacing:.04em}
+.badge-req{background:rgba(255,90,90,.15);color:var(--danger)}
+.badge-ai{background:rgba(0,200,150,.13);color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field{margin-bottom:10px}
+.field:last-child{margin-bottom:0}
+.field label{font-size:11px;font-weight:500;color:var(--muted);display:block;margin-bottom:5px;letter-spacing:.04em}
+.field input,.field select,.field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;color:var(--text);font-family:'Noto Sans JP',sans-serif;outline:none;transition:border-color .2s,-webkit-appearance:none;appearance:none;-webkit-appearance:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{height:70px;resize:none;line-height:1.6}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237B84A3' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.ai-hint{margin-top:6px;padding:8px 10px;background:rgba(0,200,150,.07);border-radius:6px;font-size:11px;color:var(--accent);display:flex;align-items:flex-start;gap:5px;line-height:1.5}
+.ai-hint svg{width:13px;height:13px;flex-shrink:0;margin-top:1px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ─── PHOTO ZONE ─── */
+.photo-zone{border:1.5px dashed var(--border);border-radius:var(--radius-sm);padding:18px;text-align:center;color:var(--muted);font-size:12px;cursor:pointer;transition:border-color .2s}
+.photo-zone:active{border-color:var(--accent)}
+.photo-zone svg{width:28px;height:28px;margin:0 auto 6px;display:block;fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ─── SUBMIT BAR ─── */
+.submit-bar{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--border);padding:14px 16px 22px;display:flex;gap:10px}
+.submit-btn{flex:1;padding:14px;background:var(--accent);border:none;border-radius:var(--radius-sm);font-size:15px;font-weight:700;color:#0F1117;cursor:pointer;letter-spacing:.04em;transition:opacity .15s}
+.submit-btn:active{opacity:.85}
+.check-note{font-size:10px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.5}
+
+/* ─── TOAST ─── */
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 18px;font-size:13px;color:var(--text);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;z-index:200}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.accent{border-color:var(--accent);color:var(--accent)}
+
+/* ─── MODAL ─── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-bg.show{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px 40px;width:100%;max-width:480px;transform:translateY(100%);transition:transform .35s cubic-bezier(.32,1,.28,1)}
+.modal-bg.show .modal{transform:translateY(0)}
+.modal h3{font-size:16px;font-weight:700;text-align:center;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--muted);text-align:center;margin-bottom:22px}
+.modal-icon{width:56px;height:56px;background:rgba(0,200,150,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.modal-icon svg{width:28px;height:28px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.modal-close{width:100%;padding:14px;background:var(--accent);border:none;border-radius:var(--radius-sm);font-size:15px;font-weight:700;color:#0F1117;cursor:pointer}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+  </div>
+  <div>
+    <div class="header-title">しゃべるだけ日報</div>
+    <div class="header-sub">AI現場日報システム デモ版</div>
+  </div>
+  <div class="header-date" id="headerDate"></div>
+</div>
+
+<!-- VOICE SECTION -->
+<div class="voice-section">
+  <div class="voice-ring" id="voiceRing">
+    <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()">
+      <svg viewBox="0 0 24 24" id="voiceIcon"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span class="voice-btn-label" id="voiceBtnLabel">タップ</span>
+    </button>
+  </div>
+  <div class="voice-status" id="voiceStatus">マイクをタップして話しかけてください</div>
+</div>
+
+<!-- TRANSCRIPT BOX -->
+<div class="transcript-box" id="transcriptBox"></div>
+<button class="ai-fill-btn" id="aiFillBtn" onclick="fillForm()">✦ AIが自動入力する</button>
+
+<!-- FORM -->
+<div class="form-wrap">
+
+  <!-- ① 安全管理（ファーストビュー） -->
+  <div class="section" id="sec3">
+    <div class="section-head">
+      <div class="section-num" style="background:var(--danger)">①</div>
+      <div class="section-name">ヒヤリハット・安全管理</div>
+      <span class="badge badge-req">必須</span>
+    </div>
+    <div class="field"><label>ヒヤリハット・異常事項</label><textarea id="f_hazard" placeholder="例）資材搬入時に通路段差でつまずきそうに（対策：養生テープで段差表示）"></textarea></div>
+    <div class="ai-hint">
+      <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      「危ない」「気になった」などのキーワードをAIが検知して自動入力します
+    </div>
+    <div class="field" style="margin-top:10px"><label>KY（危険予知）実施内容</label><textarea id="f_ky" placeholder="例）高所作業の転落リスク確認。フルハーネス装着を全員確認済み"></textarea></div>
+  </div>
+
+  <!-- ② 基本情報 -->
+  <div class="section" id="sec1">
+    <div class="section-head">
+      <div class="section-num">②</div>
+      <div class="section-name">基本情報</div>
+      <span class="badge badge-req">必須</span>
+    </div>
+    <div class="row2">
+      <div class="field"><label>日付</label><input type="date" id="f_date"></div>
+      <div class="field"><label>天候</label>
+        <select id="f_weather"><option value="">選択</option><option>晴れ</option><option>曇り</option><option>雨</option><option>雪</option><option>晴れ時々曇り</option></select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>現場名</label><input type="text" id="f_site" placeholder="○○新築工事"></div>
+      <div class="field"><label>作業人数</label><input type="text" id="f_workers" placeholder="例）7名"></div>
+    </div>
+    <div class="field"><label>使用機材・重機</label><input type="text" id="f_equipment" placeholder="例）ミキサー車2台、ポンプ車1台"></div>
+  </div>
+
+  <!-- ③ 作業内容・進捗 -->
+  <div class="section" id="sec2">
+    <div class="section-head">
+      <div class="section-num">③</div>
+      <div class="section-name">作業内容・進捗</div>
+      <span class="badge badge-req">必須</span>
+    </div>
+    <div class="field"><label>本日の作業内容</label><textarea id="f_work" placeholder="例）1階床コンクリート打設・養生シート設置"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>進捗（予定比）</label><input type="text" id="f_progress" placeholder="例）85%"></div>
+      <div class="field"><label>遅延・問題</label><input type="text" id="f_issue" placeholder="例）なし"></div>
+    </div>
+  </div>
+
+  <!-- ④ 資材・搬入 -->
+  <div class="section" id="sec4">
+    <div class="section-head">
+      <div class="section-num">④</div>
+      <div class="section-name">資材・搬入状況</div>
+      <span class="badge badge-ai">AI補完</span>
+    </div>
+    <div class="row2">
+      <div class="field"><label>搬入資材</label><input type="text" id="f_material" placeholder="例）型枠材・生コン20㎥"></div>
+      <div class="field"><label>残材・廃棄物</label><input type="text" id="f_waste" placeholder="例）廃材4袋搬出"></div>
+    </div>
+  </div>
+
+  <!-- ⑤ 明日の予定 -->
+  <div class="section" id="sec5">
+    <div class="section-head">
+      <div class="section-num">⑤</div>
+      <div class="section-name">明日の予定・申し送り</div>
+      <span class="badge badge-req">必須</span>
+    </div>
+    <div class="field"><label>明日の作業予定</label><textarea id="f_tomorrow" placeholder="例）養生確認後、2階壁型枠組立開始。左官2名追加手配済み"></textarea></div>
+    <div class="field"><label>元請・上長への申し送り</label><textarea id="f_note" placeholder="例）配筋検査を明後日15時に設定。立ち合い要確認"></textarea></div>
+  </div>
+
+  <!-- ⑥ 特記・写真 -->
+  <div class="section" id="sec6">
+    <div class="section-head">
+      <div class="section-num">⑥</div>
+      <div class="section-name">特記事項・写真</div>
+      <span class="badge badge-ai">AI補完</span>
+    </div>
+    <div class="field"><label>その他・備考</label><textarea id="f_misc" placeholder="例）隣地住民より粉塵クレームあり。翌日散水対応予定"></textarea></div>
+    <div class="photo-zone" onclick="showPhotoToast()">
+      <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      工事写真をタップして追加<br><span style="font-size:10px;opacity:.7">AIが工種ごとに自動分類</span>
+    </div>
+  </div>
+
+</div><!-- /form-wrap -->
+
+<!-- SUBMIT BAR -->
+<div class="submit-bar">
+  <div style="width:100%">
+    <button class="submit-btn" onclick="submitForm()">日報を提出する →</button>
+    <div class="check-note">提出前にAIが未記入・矛盾箇所を自動チェックします</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LINE SENT MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" style="padding:0;border-radius:20px 20px 0 0;overflow:hidden;max-height:88vh;display:flex;flex-direction:column">
+
+    <!-- モーダルヘッダー -->
+    <div style="background:#06C755;padding:18px 20px 14px;flex-shrink:0">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:38px;height:38px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <!-- LINE風アイコン -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:700;color:#fff">社長のLINEに送付しました</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.8);margin-top:1px" id="sentTime"></div>
+        </div>
+        <div style="margin-left:auto">
+          <div style="background:rgba(255,255,255,.2);border-radius:12px;padding:3px 10px;font-size:11px;font-weight:700;color:#fff">既読 1</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LINEトーク風プレビュー -->
+    <div style="flex:1;overflow-y:auto;background:#bacce1;padding:14px 14px 10px" id="linePreview">
+
+      <!-- AIからの送信メッセージバブル -->
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+        <div style="max-width:85%">
+          <div style="background:#fff;border-radius:14px 4px 14px 14px;padding:12px 14px;font-size:13px;line-height:1.75;color:#1a1a1a;box-shadow:0 1px 3px rgba(0,0,0,.1)" id="lineMsg">
+            <!-- JSで内容挿入 -->
+          </div>
+          <div style="text-align:right;font-size:10px;color:rgba(0,0,0,.45);margin-top:3px" id="lineTimestamp"></div>
+        </div>
+      </div>
+
+      <!-- 社長の既読返信（デモ） -->
+      <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px" id="replyBubble" style="display:none">
+        <div style="width:34px;height:34px;border-radius:50%;background:#4a90d9;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0">社長</div>
+        <div>
+          <div style="font-size:11px;color:rgba(0,0,0,.45);margin-bottom:3px">田中社長</div>
+          <div style="background:#fff;border-radius:4px 14px 14px 14px;padding:10px 13px;font-size:13px;color:#1a1a1a;box-shadow:0 1px 3px rgba(0,0,0,.1)">確認しました。ヒヤリハット、明日朝礼で共有してください。お疲れ様！</div>
+          <div style="font-size:10px;color:rgba(0,0,0,.45);margin-top:3px" id="replyTime"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- フッターボタン -->
+    <div style="padding:14px 16px 32px;background:var(--surface);flex-shrink:0;border-top:1px solid var(--border)">
+      <button class="modal-close" onclick="closeModal()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);margin-bottom:8px">閉じる</button>
+      <div style="text-align:center;font-size:11px;color:var(--muted)">AIが最終チェック後に自動送付しました</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATE INIT ───
+(function(){
+  const now = new Date();
+  const y = now.getFullYear(), m = String(now.getMonth()+1).padStart(2,'0'), d = String(now.getDate()).padStart(2,'0');
+  document.getElementById('f_date').value = `${y}-${m}-${d}`;
+  const wd = ['日','月','火','水','木','金','土'][now.getDay()];
+  document.getElementById('headerDate').innerHTML = `${m}/${d}(${wd})<br>${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+})();
+
+// ─── TOAST ───
+function showToast(msg, accent=false, dur=2500){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (accent ? ' accent' : '');
+  setTimeout(()=>t.className='toast', dur);
+}
+
+// ─── PHOTO ───
+function showPhotoToast(){ showToast('📷 デモ版では写真添付は省略しています'); }
+
+// ─── VOICE ───
+let recognition = null;
+let isRecording = false;
+let fullTranscript = '';
+let interim = '';
+
+function toggleVoice(){
+  if(!isRecording) startVoice(); else stopVoice();
+}
+
+function startVoice(){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition){
+    showToast('このブラウザは音声認識に対応していません。Chromeをお試しください。');
+    // フォールバック：サンプルデモを実行
+    demoFill();
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'ja-JP';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    isRecording = true;
+    document.getElementById('voiceBtn').classList.add('recording');
+    document.getElementById('voiceRing').classList.add('recording');
+    document.getElementById('voiceBtnLabel').textContent = '停止';
+    document.getElementById('voiceStatus').textContent = '● 録音中… 日報の内容を話してください';
+    document.getElementById('voiceStatus').className = 'voice-status recording';
+    document.getElementById('transcriptBox').className = 'transcript-box show';
+    document.getElementById('transcriptBox').innerHTML = '<span style="color:var(--muted);font-size:12px">認識中...</span>';
+  };
+
+  recognition.onresult = (e) => {
+    interim = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      if(e.results[i].isFinal) fullTranscript += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const box = document.getElementById('transcriptBox');
+    box.innerHTML = (fullTranscript ? `<span>${escapeHtml(fullTranscript)}</span>` : '') +
+                    (interim ? `<span class="interim"> ${escapeHtml(interim)}</span>` : '');
+  };
+
+  recognition.onerror = (e) => {
+    if(e.error === 'not-allowed'){
+      showToast('マイクの権限を許可してください');
+      resetVoiceUI();
+    }
+  };
+
+  recognition.onend = () => {
+    if(isRecording){ recognition.start(); } // continuous fallback
+  };
+
+  recognition.start();
+}
+
+function stopVoice(){
+  isRecording = false;
+  if(recognition){ recognition.onend = null; recognition.stop(); }
+  resetVoiceUI();
+  if(fullTranscript || interim){
+    fullTranscript += interim;
+    interim = '';
+    document.getElementById('transcriptBox').innerHTML = escapeHtml(fullTranscript);
+    document.getElementById('aiFillBtn').className = 'ai-fill-btn show';
+    document.getElementById('voiceStatus').textContent = '話し終わりました。AIが自動入力します ↓';
+    document.getElementById('voiceStatus').className = 'voice-status active';
+  } else {
+    document.getElementById('voiceStatus').textContent = 'もう一度タップして話してください';
+    document.getElementById('voiceStatus').className = 'voice-status';
+  }
+}
+
+function resetVoiceUI(){
+  document.getElementById('voiceBtn').classList.remove('recording');
+  document.getElementById('voiceRing').classList.remove('recording');
+  document.getElementById('voiceBtnLabel').textContent = 'タップ';
+  document.getElementById('voiceStatus').className = 'voice-status';
+}
+
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ─── AI FILL from real transcript ───
+function fillForm(){
+  const text = fullTranscript;
+  document.getElementById('aiFillBtn').textContent = '✦ AI解析中...';
+  document.getElementById('aiFillBtn').disabled = true;
+
+  setTimeout(() => {
+    // 天候
+    if(/晴れ/.test(text)) setVal('f_weather','晴れ');
+    else if(/曇り/.test(text)) setVal('f_weather','曇り');
+    else if(/雨/.test(text)) setVal('f_weather','雨');
+    else if(/雪/.test(text)) setVal('f_weather','雪');
+
+    // 現場名
+    const siteM = text.match(/(.{2,10})(工事|現場|現場名)/);
+    if(siteM) setVal('f_site', siteM[1]+siteM[2]);
+
+    // 人数
+    const wM = text.match(/(\d+)\s*名/);
+    if(wM) setVal('f_workers', wM[1]+'名');
+
+    // 作業内容（文から抽出）
+    const workM = text.match(/作業(?:内容|は)?[はが]?(.{5,40})[。、,.]/);
+    if(workM) setVal('f_work', workM[1].trim());
+    else if(text.length > 10) setVal('f_work', text.substring(0,60).trim());
+
+    // 進捗
+    const progM = text.match(/(\d+)\s*%/);
+    if(progM) setVal('f_progress', progM[1]+'%');
+
+    // 機材
+    const eqM = text.match(/(ミキサー[^。、]{0,20}|ポンプ車[^。、]{0,10}|クレーン[^。、]{0,10}|バックホウ[^。、]{0,10})/);
+    if(eqM) setVal('f_equipment', eqM[1]);
+
+    // ヒヤリハット
+    if(/危な|ヒヤ|気にな|転落|滑|怪我|事故|アクシデント/.test(text)){
+      const hzM = text.match(/[^。、]*(?:危な|ヒヤ|気にな|転落|滑|怪我|事故)[^。、]*/);
+      if(hzM) setVal('f_hazard', hzM[0].trim());
+    } else {
+      setVal('f_hazard','なし');
+    }
+
+    // KY
+    setVal('f_ky', 'ミーティングにて作業内容と安全確認を実施');
+
+    // 明日
+    const tmrM = text.match(/明日[はが]?(.{5,40})[。、]/);
+    if(tmrM) setVal('f_tomorrow', tmrM[1].trim());
+
+    highlightSections();
+    document.getElementById('aiFillBtn').textContent = '✦ 入力完了！内容を確認してください';
+    document.getElementById('aiFillBtn').disabled = false;
+    showToast('AIが日報を自動入力しました', true);
+    window.scrollTo({top:document.getElementById('sec1').offsetTop - 80, behavior:'smooth'});
+    fullTranscript = '';
+  }, 1200);
+}
+
+// ─── DEMO FILL (音声非対応ブラウザ用) ───
+function demoFill(){
+  document.getElementById('voiceStatus').textContent = '✦ デモデータを自動入力します';
+  document.getElementById('voiceStatus').className = 'voice-status active';
+  document.getElementById('transcriptBox').className = 'transcript-box show';
+  document.getElementById('transcriptBox').textContent = '今日は晴れで、三沢橋梁補修工事の現場です。作業員は8名で、橋桁の錆落とし作業と防錆塗装の下塗りをやりました。進捗は予定の90%で順調です。ミキサー車1台とコンプレッサー2台を使いました。高所作業があったのでKYミーティングでフルハーネスの確認をしました。ちょっと資材搬入の時に足場がぐらついてヒヤリとした場面がありました。明日は中塗り塗装の予定です。';
+  setTimeout(()=>{
+    fullTranscript = document.getElementById('transcriptBox').textContent;
+    document.getElementById('aiFillBtn').className = 'ai-fill-btn show';
+    fillForm();
+  }, 800);
+}
+
+function setVal(id, val){
+  const el = document.getElementById(id);
+  if(!el || el.value) return; // 既入力は上書きしない
+  el.value = val;
+  el.style.borderColor = 'var(--accent)';
+  setTimeout(()=>el.style.borderColor='', 2000);
+}
+
+function highlightSections(){
+  ['sec1','sec2','sec3','sec4','sec5'].forEach(id=>{
+    const s = document.getElementById(id);
+    s.classList.add('highlighted');
+    setTimeout(()=>s.classList.remove('highlighted'), 2000);
+  });
+}
+
+// ─── SUBMIT ───
+function submitForm(){
+  const required = ['f_date','f_site','f_work','f_ky','f_tomorrow'];
+  const missing = required.filter(id => !document.getElementById(id).value.trim());
+  if(missing.length){
+    showToast('⚠ 未入力の必須項目があります');
+    const elActual = document.getElementById(missing[0]);
+    elActual.scrollIntoView({behavior:'smooth', block:'center'});
+    elActual.focus();
+    elActual.style.borderColor = 'var(--danger)';
+    setTimeout(()=>elActual.style.borderColor='', 2000);
+    return;
+  }
+
+  // 日報内容を組み立ててLINEメッセージを生成
+  const now = new Date();
+  const hm = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const dateStr = document.getElementById('f_date').value.replace(/-/g,'/');
+
+  const hazard = document.getElementById('f_hazard').value.trim() || 'なし';
+  const ky     = document.getElementById('f_ky').value.trim() || '実施済み';
+  const site   = document.getElementById('f_site').value.trim();
+  const workers= document.getElementById('f_workers').value.trim();
+  const weather= document.getElementById('f_weather').value || '—';
+  const work   = document.getElementById('f_work').value.trim();
+  const progress=document.getElementById('f_progress').value.trim() || '—';
+  const issue  = document.getElementById('f_issue').value.trim() || 'なし';
+  const tomorrow=document.getElementById('f_tomorrow').value.trim();
+  const note   = document.getElementById('f_note').value.trim();
+  const misc   = document.getElementById('f_misc').value.trim();
+
+  const lineText =
+`📋 【現場日報】${dateStr}
+
+⚠️ ヒヤリハット
+${hazard}
+
+🦺 KY実施内容
+${ky}
+
+━━━━━━━━━━
+📍 現場：${site}
+🌤 天候：${weather}　👷 人数：${workers || '—'}
+
+📝 作業内容
+${work}
+
+📊 進捗：${progress}
+🔴 遅延・問題：${issue}
+
+📅 明日の予定
+${tomorrow}
+${note ? '\n📌 申し送り\n'+note : ''}${misc ? '\n💬 備考\n'+misc : ''}
+
+━━━━━━━━━━
+✅ AI最終チェック完了
+送信：${hm}`;
+
+  document.getElementById('lineMsg').style.whiteSpace = 'pre-wrap';
+  document.getElementById('lineMsg').textContent = lineText;
+  document.getElementById('lineTimestamp').textContent = hm;
+  document.getElementById('sentTime').textContent = `${dateStr} ${hm} 送信完了`;
+
+  // 社長返信を2秒後に表示
+  const replyEl = document.getElementById('replyBubble');
+  replyEl.style.display = 'none';
+  const replyTimeEl = document.getElementById('replyTime');
+  const replyMin = now.getMinutes() + 2;
+  const replyHm = `${now.getHours()}:${String(replyMin % 60).padStart(2,'0')}`;
+  replyTimeEl.textContent = replyHm;
+
+  document.getElementById('modalBg').classList.add('show');
+
+  setTimeout(()=>{
+    replyEl.style.display = 'flex';
+    const preview = document.getElementById('linePreview');
+    preview.scrollTo({top: preview.scrollHeight, behavior:'smooth'});
+  }, 2000);
+}
+
+function closeModal(){
+  document.getElementById('modalBg').classList.remove('show');
+  document.getElementById('replyBubble').style.display = 'none';
+  showToast('日報の提出が完了しました ✔', true, 3000);
+}
+</script>
+</body>
+</html>
